@@ -226,9 +226,14 @@ def _purchase_row(node, row):
     }
 
 
-def solve(payload, engine):
+def solve(payload, engine_or_conn, conn=None):
+    """展算一份菜单输入。
+
+    常规调用传入 engine，内部开短事务；迁移核对传入 engine 的同时给 conn，
+    复用外层只读连接，保证两份输入在同一读取口径下比较。
+    """
     batch, menu, nodes, edges, recipe_count = _prepare(payload)
-    with engine.begin() as conn:
+    if conn is not None:
         rows = conn.execute(EXPAND_RECIPES, {
             "menu": json.dumps(menu),
             "edges": json.dumps(edges),
@@ -236,6 +241,15 @@ def solve(payload, engine):
             "max_depth": MAX_DEPTH,
             "row_limit": MAX_WALK_ROWS + 1,
         }).mappings().all()
+    else:
+        with engine_or_conn.begin() as conn:
+            rows = conn.execute(EXPAND_RECIPES, {
+                "menu": json.dumps(menu),
+                "edges": json.dumps(edges),
+                "recipe_count": recipe_count,
+                "max_depth": MAX_DEPTH,
+                "row_limit": MAX_WALK_ROWS + 1,
+            }).mappings().all()
 
     budget = next(row for row in rows if row["kind"] == "budget")
     if budget["path_count"] > MAX_WALK_ROWS:

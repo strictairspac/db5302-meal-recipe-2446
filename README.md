@@ -8,6 +8,7 @@ MySQL 递归 CTE 展开多层配方，汇总共享原料并识别循环。面向
 - 半成品配方
 - 原料展算
 - 采购备料单
+- 存法迁移（JSON 单表 → 菜单/配方/投料/原料拆分明细，支持双写核对、幂等回填与回退）
 
 ## 本地运行
 
@@ -22,6 +23,20 @@ docker compose up -d --build --wait
 - `docker compose exec -T backend python -m scripts.seed_demo` 手动重跑演示数据
 - `docker compose logs -f backend worker` 查看运行情况
 - `docker compose down` 停容器并保留演示卷
+
+### 存法迁移
+
+档案输入从 `business_cases.payload` 单个 JSON 迁到菜单行、配方、原料、投料关系四张明细表，按 `legacy → dual → new` 三态推进，任一步可退回旧存法。入队时固化输入快照，停用旧数据后排队任务仍按提交时输入展算；回填按档案独立事务、靠唯一约束幂等，中断重跑不重复入库；切换前用同一展算引擎核对两种存法的配方路径与建议包数。完整步骤见 [backend/migrations/STORAGE_MIGRATION.md](backend/migrations/STORAGE_MIGRATION.md)，前端“存法迁移”页或 `python -m scripts.migrate_storage` 均可操作。
+
+### 本地测试
+
+测试用 SQLite 内存库与纯 Python 展算替身，不依赖 MySQL/Redis：
+
+```sh
+cd backend
+python tests/test_migration.py       # 拆分明细、幂等回填、快照、回退、核对口径
+python tests/test_migration_api.py   # 路由权限与三态迁移全流程
+```
 
 ### 演示账号
 

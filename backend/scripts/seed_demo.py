@@ -31,4 +31,6 @@ def seed():
 
 if __name__ == '__main__':
     schema.create_all(engine)
+    from src.models.upgrade import ensure_schema
+    ensure_schema(engine)
     print(seed())
